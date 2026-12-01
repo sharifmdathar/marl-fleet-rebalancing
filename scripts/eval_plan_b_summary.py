@@ -1,4 +1,4 @@
-"""Summary for results/plan_b_v1 (D100 study).
+"""Summary for results/plan_b_v1 (D101 study).
 
 Compares the fresh Plan B arms against each other, against LP re-run on the
 same paired windows, and against the existing MLP-MAPPO arm read from
@@ -175,7 +175,7 @@ def summarize(out: Path) -> None:
         "plan_b_episodes_source": str(out / "episodes.csv"),
     }
 
-    md = ["# Plan B (D100): spatial equivariance + domain randomization", ""]
+    md = ["# Plan B (D101): spatial equivariance + domain randomization", ""]
     md += [
         "- Protocol identical to `results/full_study_v2`: 12 paired windows, "
         "seeds 1000..1011, sequential zone-by-zone AEC stepping, deterministic "
@@ -185,7 +185,7 @@ def summarize(out: Path) -> None:
         "across the 5 seed means.",
         "- `MLP-MAPPO` is the existing control read from "
         "`results/full_study_v2/episodes.csv` (arm `MAPPO-it200`), not re-run.",
-        "- `Attention-MAPPO` = D100 equivariant attention trunk, no domain "
+        "- `Attention-MAPPO` = D101 equivariant attention trunk, no domain "
         "randomization; `DR-*` arms train with `--domain-randomize`.",
         "- Evaluation is always clean: `domain_randomize=False`, forced in "
         "`load_trained_policy` and in `_make_validation_env`.",

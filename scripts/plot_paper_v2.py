@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publication figures for the D100 paper, read directly from episode CSVs.
+"""Publication figures for the ANT 2027 paper, read directly from episode CSVs.
 
 Usage:
     .venv/bin/python scripts/plot_paper_v2.py
