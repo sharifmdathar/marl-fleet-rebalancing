@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Sequential overnight training queue for the Plan B (D100) study.
+"""Sequential overnight training queue for the Plan B (D101) study.
 
 Runs ONE multi-worker training job at a time on purpose: two concurrent
 4-worker runs exhausted RAM on this box before (see scripts/run_queue.sh).

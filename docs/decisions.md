@@ -2407,3 +2407,113 @@ km -96.8 +- 10.2, R +17.3 +- 6.8.** BC weight 10: SR +5.58 +- 1.27, km -48.3.
 - Artifacts: `scripts/diag_bc_lp.py`, `results/bc_lp_closedloop_full.json`,
   `results/bc_lp_probe.json`, checkpoints `runs/nyc16-bc-lp{,-rw5,-rw10}`,
   demonstrations `runs/bc-lp/`.
+
+---
+
+## D100 — 2026-11-19: 12-window paired protocol replaces the 5-episode shift eval; IPPO-vs-MAPPO overturned; three mechanisms behind the RL-LP gap
+
+- **Status: measured.** Protocol change + full ablation study, 4,224 episodes
+  (`results/full_study_v2/`). Eval scripts committed in `a513512`; study
+  produced from the working tree on 2026-11-19. **Supersedes the 5-episode
+  (seeds 1000-1004) shift-eval numbers in `results/shift_eval_nyc/` and the
+  D96 "IPPO ~= MAPPO" conclusion.** Stale numbers must not be mixed with these
+  tables.
+- **Protocol:** 12 paired windows per scenario (seeds 1000-1011), sequential
+  zone-by-zone AEC stepping (the `scripts/diag_objective_gap.py` loop) for
+  every arm, learned and baseline alike — this retires the D97/D98
+  batched-vs-sequential caveat, which is now closed: all reported comparisons
+  are sequential. S3 walks the 12 val windows and S6 the 12 test windows
+  exactly once; train-split scenarios draw 12 paired episodes with
+  replacement from the 84 train windows (10 unique, identical across arms).
+  Paired t + Wilcoxon on the n=12 window pairs; seed-level Welch secondary.
+  **Std convention from this entry on: sample std, ddof=1.** The older
+  `scripts/aggregate_seeds.py` prints population std (`pstdev`); its numbers
+  must not be quoted alongside these tables without conversion.
+- **Reward reconciliation (retires the old "not reconciled" disclaimer):**
+  max |exact - Eq.(1)| = 6.09e-06 over all 9,684 episodes of this study and
+  Plan B (D101); `d_empty = d_reloc + d_pickup` to 1.71e-12 km (1.59e-12 in
+  D101). Eq.(1) = gamma*served - beta*km - alpha*W_acc - cancel, with W_acc
+  the accumulated pending wait per turn in minutes normalized by patience
+  tau=5 min — **not** mean completed wait. Eval config:
+  `relocator_share=0`, `targeting_bonus=0`.
+- **Correction to D96 (RQ2): "IPPO ~= MAPPO" was an artifact of the 5-episode
+  eval.** On 12 paired windows MLP-MAPPO beats IPPO-it200 in every scenario:
+  S0 +3.08 +- 2.86 pp (paired t p=3.3e-3, Wilcoxon p=4.9e-3), S1 +2.53 pp
+  (p=0.011), S4 +6.12 pp (p=2.1e-5), S6 +2.65 pp (p=1.0e-3). IPPO shows
+  cross-seed collapse (empty-km sd 91.3 at S0, 274.8 at S4; its
+  validation-best checkpoint reads 64.1% vs 61.3% at it200). The centralized
+  critic reads primarily as a training stabilizer.
+- **Three mechanisms behind the RL-to-LP gap (extends D99):**
+  1. *Optimization, not capacity* — BC-LP-rw10 (D99's probe, 10x relocation
+     weight) re-scored on this protocol: 70.3 +- 3.9% S0, 50.1 +- 6.0% S4,
+     71.2 +- 3.8% S6, against the tuned LP's 71.0 / 48.4 / 71.8.
+  2. *argmax symmetry breaking* — stochastic evaluation lifts S0 to
+     69.2 +- 0.7% (IPPO) and 68.9 +- 1.3% (MAPPO) at ~450 km: 16
+     shared-weight controllers break lockstep ties stochastically, at higher
+     distance.
+  3. *Overlong relocation legs* — MLP-MAPPO relocates about as often as the
+     LP (125.9 vs 117.7 moves at S0) but drives 2.42 vs 1.72 km per move
+     (304.2 vs 202.2 km); under S4 one seed freezes to minimal relocation.
+- **Correction to D98/D99 spreads.** Recomputed from the five per-seed paired
+  values logged in D98: SR diff -3.53 pp, sd(ddof=1)=2.46, se=1.10; empty km
+  +122.0, sd=40.2, se=18.0. D98's "+-1.10 / +-18.0" (labeled se) reproduce
+  exactly; **D99's "+-1.86 / +-9.9" reproduce under neither convention and
+  are withdrawn.**
+- **Artifacts:** `results/full_study_v2/{episodes.csv,summary.json,summary.md}`,
+  `scripts/eval_full_study.py`, `scripts/eval_full_study_summary.py`.
+  Checkpoints evaluated: `results/repro_nyc16_v1.0.0/checkpoints/{ippo,mappo}/seed{0..4}/`
+  (it200 argmax main; best and sampled ablations) and `runs/nyc16-bc-lp-rw{5,10}/`.
+
+---
+
+## D101 — 2026-11-19: Plan B — permutation-equivariant attention x spatial domain randomization (the 2x2 study)
+
+- **Status: measured.** Three new MAPPO arms x 5 seeds x 200 iterations
+  (`runs/plan_b/`), evaluated on the D100 protocol, 5,460 episodes
+  (`results/plan_b_v1/`). MLP-MAPPO control read from `results/full_study_v2/`
+  (arm `MAPPO-it200`), not re-run. **Label correction:** artifact headers and
+  scripts said "Plan B (D100)" before this log caught up; corrected to D101 in
+  `scripts/eval_plan_b.py`, `scripts/eval_plan_b_summary.py`,
+  `scripts/run_plan_b_overnight.py`, `scripts/plot_paper_v2.py`, and the
+  `results/plan_b_v1/summary.md` header.
+- **Change (architecture + training only; env 3.4, reward, obs and action
+  spaces unchanged):** (i) `ZoneAttentionEncoder` made genuinely
+  permutation-equivariant: `zone_idx` embeddings and centroid layers removed,
+  relative offsets (dx, dy, dist) computed from `zone_xy`, relocation logits
+  isolated to the equivariant destination head; equivariance verified < 1e-5
+  (`tests/test_equivariance_and_dr.py`, 5/5 passing, re-run at D100/D101
+  write-up). (ii) `--domain-randomize`, training-only and forced off at eval
+  (`load_trained_policy`, `_make_validation_env`): per episode 0.34 S0, 0.33
+  random zone permutation p~U(0.5,1), 0.33 single-zone concentration
+  U(20%,75%). Actor module 131,270 params vs 232,226 for the flat MLP (43%
+  fewer; figure from the manuscript, tensors not re-counted here); identical
+  445,185-param centralized critic, discarded at deployment. Provenance:
+  plan_b configs record `git_commit dcd18ec`, `git_dirty: true` — trained
+  from the working tree that became `a513512`.
+- **Result — strong interaction, not additive.** Equivariance alone
+  (Attention-MAPPO) is the most frugal arm (259.4 km at S0, 35.3 km below the
+  LP, p=0.020) but over-conservative under concentration (S4 31.4%). DR alone
+  on the flat MLP (DR-MLP-MAPPO) adds deadhead (475.7 km at S0, +77.0 over
+  MLP-MAPPO, p=1.1e-7) with no significant S4 gain (+0.35 pp, p=0.76), though
+  z5@60 recovers (56.9%). Combined **DR-Attention-MAPPO**: S0 69.1 +- 1.5%
+  (393.0 km; +4.74 pp over MLP-MAPPO, p=2.8e-4), S1 54.4 +- 0.7% (LP 54.3,
+  p=0.90), S6 71.0 +- 1.3% (LP 71.8, p=0.51), S4 51.2 +- 5.3% (+16.28 pp over
+  MLP-MAPPO, p=5.7e-9; vs LP +2.77 pp with SR paired p=0.10 n.s., exact-reward
+  p=0.025), z1@80 44.3 +- 8.7% vs LP 36.5 +- 4.3%. Spatial family retention
+  83.8% (LP 80.7%): +8.44 +- 1.70 pp over MLP-MAPPO (p=2.7e-9); the +3.1 pp
+  edge over the LP is n.s.
+- **Stated precisely (the executive-summary wording overreached):** at S0 the
+  arm is -1.87 +- 3.05 pp vs the LP (paired t p=0.057, Wilcoxon p=0.033 in
+  the LP's favour) — a statistical tie on the t-test, **not** a clean match;
+  "beats the LP" holds only for severe single-zone concentration (z1@80) and
+  on the exact-reward test at S4-60%.
+- **Limits:** attention trunk trained only with MAPPO; DR covers permutation
+  and concentration only; paired tests average RL arms over n=5 seeds per
+  window, so seed-level power is limited; the S4 SR edge over the LP is n.s.;
+  one concentration family; sequential Python/Torch inference 5.8-7.1 s/ep vs
+  0.5 s/ep for the LP.
+- **Artifacts:** `runs/plan_b/`, `results/plan_b_v1/{episodes.csv,summary.json,summary.md,digest.md}`,
+  `scripts/eval_plan_b.py`, `scripts/eval_plan_b_summary.py`,
+  `scripts/run_plan_b_overnight.py`, `tests/test_equivariance_and_dr.py`,
+  `tests/test_attention_arch.py`, paper `docs/paper_v2/main.pdf` (8 pp,
+  figures via `scripts/plot_paper_v2.py`).

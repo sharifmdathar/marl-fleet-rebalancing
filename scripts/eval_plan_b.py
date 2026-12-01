@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Full paired 12-window evaluation for the Plan B (D100) checkpoints.
+"""Full paired 12-window evaluation for the Plan B (D101) checkpoints.
 
 Reuses the exact protocol of ``scripts/eval_full_study.py`` (same scenario
 specs, same sequential zone-by-zone AEC loop, same 12 paired seeds
